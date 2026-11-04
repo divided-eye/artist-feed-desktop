@@ -100,8 +100,8 @@ versions shouldn't share one file while both are running.
 - **Saved results** (Link Finder): every track looked up, with search, filters, sorting by any heading, your
   own spellings, Forget, Import your list (with links and notes) and export.
 - **Purchase list**: Save on every Bandcamp track (a Save column in the list, just left of Site) and release (a
-  button on each card) puts its link on a list to buy later; the Purchase list button counts them and opens the
-  list. Anything already in your Bandcamp purchases says Owned, greyed out, including a track from an album you
+  button on each card) puts its link on a list to buy later; the Purchase List button counts them and opens the
+  list (sorted by date saved, artist, title, or not owned first). Anything already in your Bandcamp purchases says Owned, greyed out, including a track from an album you
   bought whole (also one sold on a label's page); a release you bought part of says how many tracks you own. The
   button gets a yellow border in the three days before Bandcamp Friday and turns green on the day (dates from
   isitbandcampfriday.com). Same list as the web version.

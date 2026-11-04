@@ -23,6 +23,10 @@
       <Border Classes="friday" Classes.soon="{Binding FridaySoon}" Classes.today="{Binding FridayToday}" IsVisible="{Binding HasFriday}">
         <TextBlock Text="{Binding Friday}" TextWrapping="Wrap" />
       </Border>
+      <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !IsEmpty}">
+        <TextBlock Classes="muted" Text="Sort by" VerticalAlignment="Center" />
+        <ComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding Sort}" ToolTip.Tip="The order of the list (remembered)" />
+      </StackPanel>
       <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding Hint}" />
       <TextBlock Classes="muted" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap" Margin="0,8,0,0"
                  Text="Nothing saved yet. Press Save beside a Bandcamp track in the list view, or on a Bandcamp card in the grid, to add it here." />

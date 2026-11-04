@@ -58,11 +58,44 @@ public partial class PurchaseListViewModel(MainViewModel main) : ObservableObjec
     public bool HasFriday => Friday.Length > 0;
     partial void OnFridayChanged(string value) => OnPropertyChanged(nameof(HasFriday));
 
+    /// <summary>The list's order, remembered (as the web version remembers it in the browser).</summary>
+    public Option[] SortOptions { get; } =
+    {
+        new("new", "Newest saved first"), new("old", "Oldest saved first"), new("artist", "Artist (A to Z)"),
+        new("title", "Title (A to Z)"), new("open", "Not owned first"),
+    };
+    Option? _sort;
+    public Option Sort
+    {
+        get => _sort ??= SortOptions.FirstOrDefault(o => o.Value == Engine.Db.KvGet("purchase_sort")) ?? SortOptions[0];
+        set
+        {
+            if (value == null || value == _sort) return;
+            _sort = value;
+            Engine.Db.KvSet("purchase_sort", value.Value);
+            OnPropertyChanged();
+            Load();
+        }
+    }
+
+    static readonly StringComparer Words = StringComparer.Create(System.Globalization.CultureInfo.CurrentCulture,
+        System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace);
+
+    /// <summary>Items come newest saved first; ties keep that order.</summary>
+    List<PurchaseItem> Sorted(List<PurchaseItem> items) => Sort.Value switch
+    {
+        "old" => Enumerable.Reverse(items).ToList(),
+        "artist" => items.OrderBy(i => i.Artist, Words).ThenBy(i => i.Title, Words).ToList(),
+        "title" => items.OrderBy(i => i.Title, Words).ThenBy(i => i.Artist, Words).ToList(),
+        "open" => items.OrderBy(i => i.Owned == "yes").ToList(),
+        _ => items,
+    };
+
     public void Load()
     {
         var items = Engine.PurchaseList.Items();
         Items.Clear();
-        foreach (var i in items) Items.Add(new PurchaseRowViewModel(i, main.Images));
+        foreach (var i in Sorted(items)) Items.Add(new PurchaseRowViewModel(i, main.Images));
         var open = items.Count(i => i.Owned != "yes");
         Total = items.Count == 0 ? "" : $"· {items.Count}" + (open != items.Count ? $", {open} not owned yet" : "");
         CanRemoveOwned = items.Any(i => i.Owned == "yes");

@@ -741,6 +741,12 @@ public class UiTests
         var list = new PurchaseListViewModel(vm);
         list.Load();
         Assert.Equal(new[] { "Two", "Closer (Someone Remix)" }, list.Items.Select(i => i.Item.Title));
+        list.Sort = list.SortOptions.Single(o => o.Value == "title");
+        Assert.Equal(new[] { "Closer (Someone Remix)", "Two" }, list.Items.Select(i => i.Item.Title));
+        Assert.Equal("title", new PurchaseListViewModel(vm).Sort.Value);                // remembered
+        list.Sort = list.SortOptions.Single(o => o.Value == "old");
+        Assert.Equal(new[] { "Closer (Someone Remix)", "Two" }, list.Items.Select(i => i.Item.Title));
+        list.Sort = list.SortOptions.Single(o => o.Value == "new");
         Assert.Contains("Friday, November 6", list.Friday);
         Assert.True(list.FridaySoon);
         var win = new PurchaseListWindow { DataContext = list, Width = 680, Height = 520 };

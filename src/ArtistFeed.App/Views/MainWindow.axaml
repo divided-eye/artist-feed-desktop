@@ -113,7 +113,7 @@
                     Command="{Binding OpenPurchaseListCommand}" ToolTip.Tip="{Binding PurchaseTip}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Data="M0,11 L6,0 L19,0 L13,11 Z" Fill="#1da0c3" Width="19" Height="11" VerticalAlignment="Center" />
-                <TextBlock Text="Purchase list" />
+                <TextBlock Text="Purchase List" />
                 <Border Classes="count" CornerRadius="999" Padding="6,0" IsVisible="{Binding HasPurchases}" VerticalAlignment="Center">
                   <TextBlock Text="{Binding PurchaseBadge}" FontSize="12" FontWeight="SemiBold" />
                 </Border>
