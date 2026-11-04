@@ -14,6 +14,7 @@ namespace ArtistFeed.App.ViewModels;
 public interface IUi
 {
     Task<bool> ConfirmAsync(string title, string message, string yes = "OK", string no = "Cancel", bool danger = false);
+    Task ShowPurchaseListAsync();
     Task<string?> SaveFileAsync(string title, string suggestedName, string text);
     Task<string?> OpenTextFileAsync(string title);
     Task<string?> OpenDatabaseFileAsync();
@@ -362,6 +363,7 @@ public partial class MainViewModel : ObservableObject
         var want = PageSize(Page);
         var posts = want > 0 ? Engine.Db.Feed(f, Engine.Sites.Enabled(), want, _offset) : new List<FeedPost>();
         if (seq != _seq) return;
+        Engine.PurchaseList.Annotate(posts);                  // Saved and Owned on Bandcamp cards
         if (reset) Posts.Clear();
         foreach (var p in posts) Posts.Add(new PostCardViewModel(p, Engine.Sites.Get(p.Source), Images, Playing?.Key));
         _offset += posts.Count;
@@ -375,6 +377,7 @@ public partial class MainViewModel : ObservableObject
         var want = PageSize(ListPage);
         var rows = want > 0 ? Engine.Db.Tracks(f, Engine.Sites.Enabled(), SortKey, SortAscending, want, _offset) : new List<TrackRow>();
         if (seq != _seq) return;
+        Engine.PurchaseList.Annotate(rows);                   // Saved and Owned on Bandcamp rows
         if (reset) Rows.Clear();
         foreach (var r in rows) Rows.Add(new TrackRowViewModel(r, Engine.Sites.Get(r.Source), Playing?.Key));
         _offset += rows.Count;
@@ -490,7 +493,7 @@ public partial class MainViewModel : ObservableObject
             : r.LastRefresh != null ? "Updated " + Show.Ago(r.LastRefresh) + Summary(r.LastResult) : "";
         ShowStatusDetails(r, refreshing, progress, onHold);
         RefreshDisabled = refreshing && r.Queued;
-        RefreshDownloads();
+        RefreshPurchaseList();
         _statusTimer.Interval = TimeSpan.FromSeconds(refreshing ? 2 : 15);
         if (_wasRefreshing && !refreshing)
         {
@@ -634,7 +637,7 @@ public partial class MainViewModel : ObservableObject
     public static readonly (string Key, string Label)[] ListColumns =
     {
         ("artist", "Artist"), ("label", "Label"), ("release", "Release"), ("track", "Track"), ("duration", "Length"),
-        ("year", "Year"), ("date", "Released"), ("posted", "Posted"), ("site", "Site"),
+        ("year", "Year"), ("date", "Released"), ("posted", "Posted"), ("save", "Save"), ("site", "Site"),
     };
     static readonly string[] HiddenByDefault = { "year" };
     public ObservableCollection<ColumnChoice> Columns { get; } = new();
@@ -648,6 +651,8 @@ public partial class MainViewModel : ObservableObject
         var hidden = (prefs?["list_hidden"] as JsonArray)?.Select(x => x?.GetValue<string>() ?? "").Where(known.Contains).ToHashSet()
                      ?? HiddenByDefault.ToHashSet();
         if (hidden.Count >= known.Count) hidden.Clear();
+        if (order.Count > 0 && !order.Contains("save"))                      // new: just left of Site
+            order.Insert(order.Contains("site") ? order.IndexOf("site") : order.Count, "save");
         Columns.Clear();
         foreach (var key in order.Concat(known).Distinct())
         {
@@ -752,55 +757,117 @@ public partial class MainViewModel : ObservableObject
         if (Ui != null) await Ui.ShowLinkFinderAsync();
     }
 
-    // ---------- the Downloads button ----------
+    // ---------- the purchase list ----------
+    // Its button counts the saved items not owned yet. Bandcamp Friday (midnight to midnight Pacific time):
+    // a yellow border in the three days before, all green on the day.
 
-    [ObservableProperty] private bool _downloadsOff = true;
-    [ObservableProperty] private int _downloadsCount;
-    [ObservableProperty] private string _downloadsTip = "";
-    string _downloadsUrl = "";
-    public bool HasDownloads => DownloadsCount > 0;
-    public string DownloadsBadge => DownloadsCount > 99 ? "99+" : DownloadsCount.ToString();
-    partial void OnDownloadsCountChanged(int value)
+    [ObservableProperty] private int _purchaseCount;
+    [ObservableProperty] private string _purchaseTip = "";
+    [ObservableProperty] private bool _fridaySoon;
+    [ObservableProperty] private bool _fridayToday;
+    public bool HasPurchases => PurchaseCount > 0;
+    public string PurchaseBadge => PurchaseCount > 99 ? "99+" : PurchaseCount.ToString();
+    partial void OnPurchaseCountChanged(int value)
     {
-        OnPropertyChanged(nameof(HasDownloads));
-        OnPropertyChanged(nameof(DownloadsBadge));
+        OnPropertyChanged(nameof(HasPurchases));
+        OnPropertyChanged(nameof(PurchaseBadge));
+    }
+    bool _readingFridays;
+
+    /// <summary>The words about the next Bandcamp Friday, or "" when no date is known.</summary>
+    public string FridayText(DateTime? utcNow = null)
+    {
+        var next = PurchaseList.Next(Engine.PurchaseList.Fridays(), utcNow ?? Clock());
+        if (next is not { } n) return "";
+        var label = DateOnly.ParseExact(n.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+            .ToString("dddd, MMMM d", System.Globalization.CultureInfo.CurrentCulture);
+        return n.Days == 0
+            ? "Today is Bandcamp Friday: Bandcamp waives its share, so more of what you pay goes to the artist and label (until midnight Pacific time)."
+            : $"The next Bandcamp Friday is {label}{(n.Days == 1 ? " (tomorrow)" : n.Days <= 3 ? $" (in {n.Days} days)" : "")}: Bandcamp waives its share that day.";
     }
 
-    /// <summary>Bandcamp purchases and pre-orders ready to download, as the Downloads button shows them.</summary>
-    public void RefreshDownloads()
+    /// <summary>The time now (tests set it to see the Bandcamp Friday states).</summary>
+    public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
+
+    public void RefreshPurchaseList()
     {
-        JsonObject d;
-        try { d = Engine.LinkFinder.Downloads(); }
-        catch (Exception) { return; }                        // the database is closing (the app is shutting down)
-        var on = d["on"]?.GetValue<bool>() == true;
-        var fan = d["fan"]?.GetValue<string>() ?? "";
-        DownloadsOff = !on || fan.Length == 0;
-        if (DownloadsOff)
+        try
         {
-            DownloadsCount = 0;
-            _downloadsUrl = "";
-            DownloadsTip = !on
-                ? "Downloads is switched off. Turn it on in Link Finder (tick Show the Downloads button, beside your Bandcamp username) to see when your Bandcamp purchases and pre-orders are ready to download."
-                : "Set your Bandcamp username in Link Finder to use Downloads.";
-            return;
+            PurchaseCount = Engine.PurchaseList.Count();
+            var next = PurchaseList.Next(Engine.PurchaseList.Fridays(), Clock());
+            FridayToday = next is { Days: 0 };
+            FridaySoon = next is { Days: >= 1 and <= 3 };
+            var friday = FridayText();
+            PurchaseTip = (PurchaseCount > 0 ? $"{PurchaseCount} saved to buy" : "Bandcamp tracks and releases you save from the feed, to buy later")
+                          + (friday.Length > 0 ? "\n" + friday : "");
+            if (!_readingFridays && Engine.PurchaseList.FridaysStale())
+            {
+                _readingFridays = true;                       // the dates from isitbandcampfriday.com, once a day
+                _ = Task.Run(async () =>
+                {
+                    try { await Engine.PurchaseList.ReadFridaysAsync(); } catch (Exception) { }
+                    _readingFridays = false;
+                });
+            }
         }
-        _downloadsUrl = d["url"]?.GetValue<string>() ?? "";
-        var items = (d["items"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
-            .Select(x => $"{x["band"]?.GetValue<string>()} \u2014 {x["title"]?.GetValue<string>()}").ToList();
-        DownloadsCount = items.Count;
-        DownloadsTip = items.Count > 0
-            ? "Ready to download on Bandcamp:\n" + string.Join("\n", items.Take(10)) + (items.Count > 10 ? $"\n…and {items.Count - 10} more" : "")
-              + "\n\nOpens your Bandcamp collection and clears this list."
-            : "Nothing new to download. Opens your Bandcamp collection.";
+        catch (Exception) { }                                // the database is closing (the app is shutting down)
     }
 
     [RelayCommand]
-    void OpenDownloads()
+    async Task OpenPurchaseList()
     {
-        if (DownloadsOff || _downloadsUrl.Length == 0) return;
-        Services.Desktop.Open(_downloadsUrl);
-        Engine.LinkFinder.ClearDownloads();
-        RefreshDownloads();
+        if (Ui != null) await Ui.ShowPurchaseListAsync();
+    }
+
+    PurchaseItem EntryFor(PostCardViewModel c) => new()
+    {
+        Url = c.Post.Url, Title = c.Post.Title, Artist = string.IsNullOrEmpty(c.Post.Author) ? c.Post.Artist : c.Post.Author,
+        Kind = c.Post.Kind == "track" ? "track" : "release", Image = c.Post.Image ?? "", PostId = c.Post.Id, PostUrl = c.Post.Url,
+    };
+
+    PurchaseItem EntryFor(TrackRowViewModel r) => new()
+    {
+        Url = r.Row.Url, Title = r.Row.Track.Length > 0 ? r.Row.Track : r.Row.Release.Length > 0 ? r.Row.Release : r.Row.PostTitle,
+        Artist = r.Row.Artist, Release = r.Row.Release, Kind = r.Row.Track.Length > 0 ? "track" : "release",
+        Image = r.Row.Image ?? "", PostId = r.Row.PostId, PostUrl = r.Row.PostUrl,
+    };
+
+    /// <summary>Save a Bandcamp card or list row to the purchase list, or take it off. Something you own
+    /// (and haven't saved) can't be saved: its button says Owned.</summary>
+    void ToggleSave(ISaveable it, PurchaseItem entry)
+    {
+        if (it.IsOwned && !it.IsSaved) return;
+        try
+        {
+            if (it.IsSaved) Engine.PurchaseList.Remove(entry.Url);
+            else Engine.PurchaseList.Add(entry);
+        }
+        catch (ArgumentException e) { Error = e.Message; return; }
+        MarkSaved(entry.Url, !it.IsSaved);
+        RefreshPurchaseList();
+    }
+
+    [RelayCommand]
+    void ToggleSaveCard(PostCardViewModel c) => ToggleSave(c, EntryFor(c));
+
+    [RelayCommand]
+    void ToggleSaveRow(TrackRowViewModel r) => ToggleSave(r, EntryFor(r));
+
+    /// <summary>Every card and row with this link follows (after a save here or in the purchase list).</summary>
+    public void MarkSaved(string url, bool saved)
+    {
+        var key = PurchaseList.Canon(url);
+        foreach (var c in Posts.Where(c => PurchaseList.Canon(c.Post.Url) == key)) c.IsSaved = saved;
+        foreach (var r in Rows.Where(r => PurchaseList.Canon(r.Row.Url) == key)) r.IsSaved = saved;
+    }
+
+    /// <summary>After the purchase list changed: the cards and rows follow it.</summary>
+    public void SyncSaved()
+    {
+        var keep = Engine.PurchaseList.SavedKeys();
+        foreach (var c in Posts) c.IsSaved = keep.Contains(PurchaseList.Canon(c.Post.Url));
+        foreach (var r in Rows) r.IsSaved = keep.Contains(PurchaseList.Canon(r.Row.Url));
+        RefreshPurchaseList();
     }
 
     [RelayCommand]

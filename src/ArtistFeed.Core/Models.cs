@@ -121,6 +121,11 @@ public sealed class FeedPost
     public long TrackCount { get; init; }
     public double? Duration { get; init; }
     public string? Note { get; init; }
+    // Set for Bandcamp posts from your purchases and the purchase list (PurchaseList.Annotate).
+    public string Owned { get; set; } = "";                 // "yes", "part" or ""
+    public int OwnedTracks { get; set; }
+    public int AllTracks { get; set; }
+    public bool Saved { get; set; }
 
     public static FeedPost From(Dictionary<string, object?> r) => new()
     {
@@ -162,6 +167,8 @@ public sealed class TrackRow
     public long ArtistId { get; init; }
     public string TrackedArtist { get; init; } = "";
     public string? Note { get; init; }
+    public bool Owned { get; set; }                          // in your Bandcamp purchases (PurchaseList.Annotate)
+    public bool Saved { get; set; }                          // on the purchase list
 
     public static TrackRow From(Dictionary<string, object?> r) => new()
     {

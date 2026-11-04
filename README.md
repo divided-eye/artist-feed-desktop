@@ -37,8 +37,8 @@ say) they are read after the active pages, so new releases don't wait behind the
 them straight away. That ⓘ also shows the pages checked on each site and anything that went wrong.
 Requests to Bandcamp go one second apart; if Bandcamp keeps asking the app to pause, set the environment variable
 `ARTIST_FEED_BANDCAMP_GAP` to `2` (seconds) before starting the app. While it is open it also reads the full track lists of
-your Bandcamp purchases in the background (when a Bandcamp username is set in Link Finder) and, with the
-Downloads button on, looks for new purchases and pre-orders that have come out.
+your Bandcamp purchases in the background (when a Bandcamp username is set in Link Finder) and looks for new
+purchases, so the feed and the purchase list can say what you own.
 
 **Ready-to-run copies.** Download the newest version from the
 [Releases page](https://github.com/divided-eye/artist-feed-desktop/releases/latest): pick the zip for your system
@@ -95,12 +95,16 @@ versions shouldn't share one file while both are running.
   your feed, your Bandcamp purchases, Bandcamp search and the artist's own pages, then on the other sites
   ticked in Settings. Skip a row while it runs, set a link yourself (Add link / Edit), keep a link marked for
   review (Looks right), search one row again, see What was tried, and export the results. Your Bandcamp
-  username, Read purchases, Read full track lists, the Downloads switch and which artist link to give when a
+  username, Read purchases, Read full track lists and which artist link to give when a
   track isn't found are all in the Look up tab.
 - **Saved results** (Link Finder): every track looked up, with search, filters, sorting by any heading, your
   own spellings, Forget, Import your list (with links and notes) and export.
-- **Downloads** button: counts Bandcamp purchases and pre-orders ready to download, and opens your collection.
-  Off until switched on in Link Finder.
+- **Purchase list**: Save on every Bandcamp track (a Save column in the list, just left of Site) and release (a
+  button on each card) puts its link on a list to buy later; the Purchase list button counts them and opens the
+  list. Anything already in your Bandcamp purchases says Owned, greyed out, including a track from an album you
+  bought whole (also one sold on a label's page); a release you bought part of says how many tracks you own. The
+  button gets a yellow border in the three days before Bandcamp Friday and turns green on the day (dates from
+  isitbandcampfriday.com). Same list as the web version.
 - **Related tracks**: the + beside a SoundCloud row in the list opens the tracks SoundCloud lists as related,
   three at a time, playable in place.
 - **Edit Columns** (list view): choose which columns show and their order; dragging a heading moves it too.

@@ -109,12 +109,13 @@
             </Button>
             <TextBlock Classes="muted" Text="Show" VerticalAlignment="Center" />
             <ComboBox ItemsSource="{Binding MaxOptions}" SelectedItem="{Binding Max}" ToolTip.Tip="Limit how many results are shown (and exported)" Margin="0,0,8,0" />
-            <Button Command="{Binding OpenDownloadsCommand}" ToolTip.Tip="{Binding DownloadsTip}" Classes.off="{Binding DownloadsOff}">
+            <Button x:Name="PurchaseListButton" Classes="buylist" Classes.soon="{Binding FridaySoon}" Classes.today="{Binding FridayToday}"
+                    Command="{Binding OpenPurchaseListCommand}" ToolTip.Tip="{Binding PurchaseTip}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Data="M0,11 L6,0 L19,0 L13,11 Z" Fill="#1da0c3" Width="19" Height="11" VerticalAlignment="Center" />
-                <TextBlock Text="Downloads" />
-                <Border Background="{DynamicResource Accent}" CornerRadius="999" Padding="6,0" IsVisible="{Binding HasDownloads}" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding DownloadsBadge}" Foreground="{DynamicResource OnAccent}" FontSize="12" FontWeight="SemiBold" />
+                <TextBlock Text="Purchase list" />
+                <Border Classes="count" CornerRadius="999" Padding="6,0" IsVisible="{Binding HasPurchases}" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding PurchaseBadge}" FontSize="12" FontWeight="SemiBold" />
                 </Border>
               </StackPanel>
             </Button>
@@ -204,6 +205,13 @@
                       <TextBlock Classes="muted small" Text="{Binding Details}" TextTrimming="CharacterEllipsis" />
                       <TextBlock Classes="small" Text="{Binding Note}" IsVisible="{Binding HasNote}" Foreground="{DynamicResource Warn}"
                                  TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NoteTip}" />
+                      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" IsVisible="{Binding CanSave}">
+                        <Button Classes="savebtn" Classes.saved="{Binding IsSaved}" Classes.owned="{Binding IsOwned}" Content="{Binding SaveLabel}"
+                                ToolTip.Tip="{Binding SaveTip}"
+                                Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleSaveCardCommand}" CommandParameter="{Binding}" />
+                        <TextBlock Classes="muted small" Text="{Binding OwnedNote}" IsVisible="{Binding HasOwnedNote}" VerticalAlignment="Center"
+                                   ToolTip.Tip="Some of its tracks are in your Bandcamp purchases" />
+                      </StackPanel>
                     </StackPanel>
                     <Button Grid.Row="0" Classes="small hidebtn" Content="{Binding HideGlyph}" ToolTip.Tip="{Binding HideTip}"
                             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Background="{DynamicResource Overlay}"
@@ -287,6 +295,15 @@
             <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="70" Tag="year" SortMemberPath="year" CanUserSort="True" CellStyleClasses="dim" />
             <DataGridTextColumn Header="Released" Binding="{Binding Released}" Width="118" Tag="date" SortMemberPath="date" CanUserSort="True" CellStyleClasses="dim" />
             <DataGridTextColumn Header="Posted" Binding="{Binding Posted}" Width="118" Tag="posted" SortMemberPath="posted" CanUserSort="True" CellStyleClasses="dim" />
+            <DataGridTemplateColumn Header="Save" Width="92" CanUserSort="False" Tag="save">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:TrackRowViewModel">
+                  <Button Classes="savebtn" Classes.saved="{Binding IsSaved}" Classes.owned="{Binding IsOwned}" Content="{Binding SaveLabel}"
+                          IsVisible="{Binding CanSave}" ToolTip.Tip="{Binding SaveTip}" Margin="8,0,0,0" VerticalAlignment="Center"
+                          Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleSaveRowCommand}" CommandParameter="{Binding}" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTemplateColumn Header="Site" Width="120" CanUserSort="False" Tag="site">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:TrackRowViewModel">

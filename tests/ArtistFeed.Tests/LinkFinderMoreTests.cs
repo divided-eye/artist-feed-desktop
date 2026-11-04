@@ -485,35 +485,15 @@ public sealed partial class LinkFinderTests
     }
 
     [Fact]
-    public async Task New_purchases_to_download()
+    public async Task New_purchases_are_read_in_the_background()
     {
         using var t = new Lookups();
         var db = t.App.Engine.Db;
-        Assert.False(t.F.DownloadsOn());                                                       // off until switched on
-        t.F.SetDownloadsOn(true);
         await ReadPurchasesAsync(t);
-        t.F.ClearDownloads();
-        var d = t.F.Downloads();
-        Assert.Equal((true, "divided_eye", "https://bandcamp.com/divided_eye", 0L), (d.B("on"), d.T("fan"), d.T("url"), (long)d.N("count")!));
-        t.Replay.Use["GET https://bandcamp.com/divided_eye?"] = 1;                             // a new purchase and a pre-order
-        await t.F.CheckPurchasesAsync();
-        d = t.F.Downloads();
-        Assert.Equal(new[] { ("Fresh One", "new") }, d["items"]!.AsArray().OfType<JsonObject>().Select(x => (x.T("title"), x.T("reason"))));
-        t.F.ClearDownloads();
-        await t.F.CheckPurchasesAsync();
-        Assert.Equal(0L, (long)t.F.Downloads().N("count")!);                                   // shown once only
-        db.Execute("UPDATE collection_items SET release_date='2020-01-01' WHERE title='Coming Soon'");
-        await t.F.CheckPurchasesAsync();
-        Assert.Equal(new[] { ("Coming Soon", "released") }, t.F.Downloads()["items"]!.AsArray().OfType<JsonObject>().Select(x => (x.T("title"), x.T("reason"))));
-        t.F.ClearDownloads();
-        t.Replay.Use["GET https://bandcamp.com/divided_eye?"] = 2;                             // Bandcamp shows the pre-order as out
-        db.Execute("UPDATE collection_items SET preorder=1 WHERE title='Coming Soon'");
-        await t.F.CheckPurchasesAsync();
-        Assert.Equal(new[] { "Coming Soon" }, t.F.Downloads()["items"]!.AsArray().OfType<JsonObject>().Select(x => x.T("title")));
-        t.F.SetDownloadsOn(false);                                                             // switched off: dropped, nothing watched
-        Assert.Equal(0L, (long)t.F.Downloads().N("count")!);
-        db.Execute("UPDATE collection_items SET preorder=1, release_date='2020-01-01' WHERE title='Coming Soon'");
-        await t.F.CheckPurchasesAsync();
-        Assert.Equal(1L, db.Query("SELECT preorder FROM collection_items WHERE title='Coming Soon'")[0].L("preorder"));
+        Assert.Empty(db.Query("SELECT 1 FROM collection_items WHERE title='Fresh One'"));
+        t.Replay.Use["GET https://bandcamp.com/divided_eye?"] = 1;                             // a new purchase since
+        await t.F.CheckPurchasesAsync();                                                       // what the background check does
+        Assert.Single(db.Query("SELECT 1 FROM collection_items WHERE title='Fresh One'"));
+        Assert.Empty(db.Query("SELECT name FROM sqlite_master WHERE name='download_alerts'"));   // the Downloads button is gone
     }
 }

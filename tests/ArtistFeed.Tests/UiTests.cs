@@ -485,6 +485,7 @@ public class UiTests
         public Task ShowTrackedArtistsAsync() => throw new NotSupportedException();
         public Task ShowLinkFinderAsync() => throw new NotSupportedException();
         public Task ShowSettingsAsync() => throw new NotSupportedException();
+        public Task ShowPurchaseListAsync() => throw new NotSupportedException();
         public void ShowPlayer(PlayItem item, PlayerPage page) => throw new NotSupportedException();
         public void HidePlayer() => throw new NotSupportedException();
     }
@@ -662,7 +663,7 @@ public class UiTests
         Assert.Equal("soundcloud", t.F.FallbackPref());
         lf.Fallback = lf.FallbackOptions.Single(o => o.Value == "bandcamp");
 
-        // purchases and the Downloads button
+        // purchases (they say what you own in the feed and on the purchase list)
         lf.FanName = "https://bandcamp.com/divided_eye";
         lf.ReadPurchasesCommand.Execute(null);
         Assert.Equal("divided_eye", lf.FanName);
@@ -672,10 +673,6 @@ public class UiTests
             Dispatcher.UIThread.RunJobs();
         }
         Assert.Contains("purchases", lf.FanStatus);
-        Assert.True(vm.DownloadsOff);
-        lf.DownloadsOn = true;
-        Assert.False(vm.DownloadsOff);
-        Assert.Contains("Nothing new to download", vm.DownloadsTip);
 
         // Saved results: filtered, sorted, spellings edited
         lf.Tab = 1;
@@ -697,10 +694,78 @@ public class UiTests
         Save(win, "19-link-finder-saved");
         win.Close();
 
-        vm.RefreshDownloads();
+        vm.RefreshPurchaseList();
         Dispatcher.UIThread.RunJobs();
-        Save(main, "20-downloads-button");
+        Save(main, "20-purchase-list-button");
         main.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task SaveToThePurchaseListAndBandcampFriday()
+    {
+        var (app, vm, w) = await OpenAsync(data: false);
+        using var _ = app;
+        var db = app.Engine.Db;
+        var (album, single, remix, ep) = PurchaseListTests.Seed(db);
+        PurchaseListTests.Buy(db);
+        vm.Clock = () => new DateTime(2026, 11, 4, 18, 0, 0, DateTimeKind.Utc);       // two days before Bandcamp Friday
+        vm.RefreshPurchaseList();
+        vm.Reload();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(vm.FridaySoon);
+        Assert.False(vm.FridayToday);
+        var cards = vm.Posts.ToDictionary(p => p.Post.Id);
+        Assert.Equal(("Owned", "Owned", "Save", "Save"), (cards[album].SaveLabel, cards[single].SaveLabel, cards[remix].SaveLabel, cards[ep].SaveLabel));
+        Assert.Equal("1 of 2 tracks owned", cards[ep].OwnedNote);
+        vm.ToggleSaveCardCommand.Execute(cards[single]);                                 // owned: nothing to save
+        Assert.False(cards[single].IsSaved);
+        vm.ToggleSaveCardCommand.Execute(cards[remix]);
+        Assert.Equal(("Saved", 1), (cards[remix].SaveLabel, vm.PurchaseCount));
+        Save(w, "27-purchase-list-cards");
+
+        // the list view: a Save column just left of Site
+        vm.IsGrid = false;
+        Dispatcher.UIThread.RunJobs();
+        var grid = Find<DataGrid>(w, g => g.Name == "List");
+        DataGridColumn Col(string key) => grid.Columns.Single(c => c.Tag as string == key);
+        Assert.Equal(Col("site").DisplayIndex - 1, Col("save").DisplayIndex);
+        var two = vm.Rows.Single(r => r.Row.Track == "Two");
+        Assert.Equal("Save", two.SaveLabel);
+        Assert.Equal("Owned", vm.Rows.Single(r => r.Row.Track == "One").SaveLabel);
+        vm.ToggleSaveRowCommand.Execute(two);
+        Assert.Equal(2, vm.PurchaseCount);
+        Dispatcher.UIThread.RunJobs();
+        Save(w, "28-purchase-list-rows");
+
+        // the window: every saved link, newest first; taking one off updates the feed
+        var list = new PurchaseListViewModel(vm);
+        list.Load();
+        Assert.Equal(new[] { "Two", "Closer (Someone Remix)" }, list.Items.Select(i => i.Item.Title));
+        Assert.Contains("Friday, November 6", list.Friday);
+        Assert.True(list.FridaySoon);
+        var win = new PurchaseListWindow { DataContext = list, Width = 680, Height = 520 };
+        win.Show();
+        Dispatcher.UIThread.RunJobs();
+        Save(win, "29-purchase-list-window");
+        list.RemoveCommand.Execute(list.Items.First());
+        Assert.False(two.IsSaved);
+        Assert.Equal(1, vm.PurchaseCount);
+        win.Close();
+
+        // on the day: all green
+        vm.Clock = () => new DateTime(2026, 11, 6, 20, 0, 0, DateTimeKind.Utc);
+        vm.RefreshPurchaseList();
+        Assert.True(vm.FridayToday);
+        Assert.Contains("Today is Bandcamp Friday", vm.PurchaseTip);
+        Dispatcher.UIThread.RunJobs();
+        Save(w, "30-bandcamp-friday");
+
+        // a column layout saved before the Save column existed gets it just left of Site
+        db.KvSet("desktop_prefs", "{\"list_order\":[\"artist\",\"track\",\"site\",\"label\"]}");
+        var again = new MainViewModel(app.Engine, app.Folder);
+        var keys = again.Columns.Select(c => c.Key).ToList();
+        Assert.Equal(keys.IndexOf("site") - 1, keys.IndexOf("save"));
+        w.Close();
     }
 
     [AvaloniaFact]
@@ -781,7 +846,7 @@ public class UiTests
         vm.ClosePlayerCommand.Execute(null);
 
         // Edit Columns: hide, reorder, remembered, reset
-        Assert.Equal(new[] { "artist", "label", "release", "track", "duration", "year", "date", "posted", "site" }, vm.Columns.Select(c => c.Key));
+        Assert.Equal(new[] { "artist", "label", "release", "track", "duration", "year", "date", "posted", "save", "site" }, vm.Columns.Select(c => c.Key));
         Assert.False(vm.Columns.Single(c => c.Key == "year").Shown);
         var grid = Find<DataGrid>(w, g => g.Name == "List");
         DataGridColumn Col(string key) => grid.Columns.Single(c => c.Tag as string == key);

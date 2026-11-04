@@ -20,6 +20,7 @@ public sealed class Engine : IDisposable
     public Follows Follows { get; }
     public Suggester Suggester { get; }
     public LinkFinder LinkFinder { get; }
+    public PurchaseList PurchaseList { get; }
     readonly Func<HttpClient> _makeClient;
     readonly CancellationTokenSource _stop = new();
 
@@ -40,6 +41,7 @@ public sealed class Engine : IDisposable
         Follows = new Follows(this);
         Suggester = new Suggester(this);
         LinkFinder = new LinkFinder(this);
+        PurchaseList = new PurchaseList(Db, _makeClient);
         Sites.Upgrade();
     }
 
@@ -120,7 +122,7 @@ public sealed class Engine : IDisposable
 
     /// <summary>Start the regular refresh (every hour, with catch-up visits in between).</summary>
     /// <summary>Started with the app: the refresh schedule, and Link Finder's background work (reading purchases'
-    /// full track lists, and new purchases for the Downloads button).</summary>
+    /// full track lists, and new purchases, so the feed can say what you own).</summary>
     public void StartSchedule()
     {
         try

@@ -173,7 +173,7 @@ public sealed partial class LinkFinder
     }
 
     /// <summary>Save one batch. Returns how many of the items were new.</summary>
-    int StoreCollection(string fan, IEnumerable<JsonObject> items, JsonObject? tracklists, bool alert)
+    int StoreCollection(string fan, IEnumerable<JsonObject> items, JsonObject? tracklists)
     {
         var byKey = new Dictionary<string, JsonObject>();
         var byFeatured = new Dictionary<string, string>();
@@ -192,13 +192,7 @@ public sealed partial class LinkFinder
             foreach (var (key, it) in byKey)
             {
                 var pre = it.B("is_preorder") ? 1 : 0;
-                var was = tx.Query("SELECT preorder FROM collection_items WHERE key=?", key);
-                if (was.Count == 0)
-                {
-                    fresh++;
-                    if (alert && pre == 0) Alert(tx, key, "new");
-                }
-                else if (was[0].L("preorder") != 0 && pre == 0) Alert(tx, key, "released");
+                if (tx.Query("SELECT 1 FROM collection_items WHERE key=?", key).Count == 0) fresh++;
                 tx.Execute("INSERT INTO collection_items(key, fan, title, band, url, kind, preorder) VALUES(?,?,?,?,?,?,?) " +
                            "ON CONFLICT(key) DO UPDATE SET title=excluded.title, band=excluded.band, url=excluded.url," +
                            " preorder=excluded.preorder",
@@ -248,7 +242,6 @@ public sealed partial class LinkFinder
             {
                 Db.Execute("DELETE FROM collection_tracks");          // a different account: start over
                 Db.Execute("DELETE FROM collection_items");
-                Db.Execute("DELETE FROM download_alerts");
                 Db.KvSet("collection_complete", "");
                 Db.KvSet("collection_token", "");
             }
@@ -272,7 +265,7 @@ public sealed partial class LinkFinder
             var order = info.Strs("sequence");
             if (order.Count == 0) order = cache.Select(kv => kv.Key).ToList();
             var fresh = StoreCollection(fan, order.Where(cache.ContainsKey).Select(k => cache[k]).OfType<JsonObject>(),
-                                        blob.O("tracklists").O("collection"), complete);
+                                        blob.O("tracklists").O("collection"));
             total = (long)(info.N("item_count") ?? 0);
             // Not finished yet: carry on from the saved place. Finished: only what is newer.
             var token = !complete ? (Db.KvGet("collection_token") is { Length: > 0 } saved ? saved : info.S("last_token")) : info.S("last_token");
@@ -285,7 +278,7 @@ public sealed partial class LinkFinder
                 if (j.Status != 200) throw new ArgumentException($"Bandcamp answered {j.Status} while reading your purchases.");
                 var data = j.Json as JsonObject ?? new JsonObject();
                 var items = data.Objs("items");
-                fresh = StoreCollection(fan, items, data.O("tracklists"), complete);
+                fresh = StoreCollection(fan, items, data.O("tracklists"));
                 token = data.B("more_available") && items.Count > 0 ? data.S("last_token") : null;
                 if (!complete) Db.KvSet("collection_token", token ?? "");   // where to carry on if interrupted
             }
@@ -317,79 +310,14 @@ public sealed partial class LinkFinder
         return DateTime.UtcNow - when > TimeSpan.FromHours(CollectionMaxAgeHours);
     }
 
-    // ---------- Bandcamp: purchases ready to download ----------
+    // ---------- Bandcamp: keeping your purchases up to date ----------
 
-    /// <summary>The Downloads button: off until switched on.</summary>
-    public bool DownloadsOn() => Db.KvGet("downloads_on") == "1";
-
-    /// <summary>Switched off, purchases aren't watched and the waiting list is dropped.</summary>
-    public void SetDownloadsOn(bool on)
-    {
-        Db.KvSet("downloads_on", on ? "1" : "0");
-        if (!on) ClearDownloads();
-    }
-
-    void Alert(Db.Tx tx, string key, string reason)
-    {
-        if (!DownloadsOn()) return;
-        tx.Execute("INSERT OR IGNORE INTO download_alerts(key, reason, at) VALUES(?,?,?)", key, reason, Db.Now());
-    }
-
-    /// <summary>The purchases to download that haven't been shown yet, newest first.</summary>
-    public JsonObject Downloads()
-    {
-        var fan = CollectionFan();
-        var rows = fan.Length > 0
-            ? Db.Query("SELECT i.title, i.band, i.url, a.reason, a.at FROM download_alerts a " +
-                       "JOIN collection_items i ON i.key=a.key ORDER BY a.at DESC, a.rowid DESC")
-            : new();
-        return new JsonObject
-        {
-            ["on"] = DownloadsOn(), ["fan"] = fan, ["url"] = fan.Length > 0 ? $"https://bandcamp.com/{Uri.EscapeDataString(fan)}" : "",
-            ["count"] = rows.Count,
-            ["items"] = new JsonArray(rows.Select(r => (JsonNode?)new JsonObject
-                { ["title"] = r.S("title"), ["band"] = r.S("band"), ["url"] = r.S("url"), ["reason"] = r.S("reason"), ["at"] = r.S("at") }).ToArray()),
-        };
-    }
-
-    public void ClearDownloads() => Db.Execute("DELETE FROM download_alerts");
-
-    /// <summary>Pre-orders whose release date has come are ready to download.</summary>
-    async Task CheckPreordersAsync(Net net, CancellationToken ct)
-    {
-        var today = DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var yesterday = DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-        foreach (var row in Db.Query("SELECT key, url, release_date, checked_at FROM collection_items WHERE preorder=1"))
-        {
-            var date = row.S("release_date") ?? "";
-            if (date.Length == 0 && string.CompareOrdinal(row.S("checked_at") ?? "", yesterday) < 0)
-            {
-                var r = await net.GetAsync(row.S("url") ?? "", ct);
-                if (r.Status == 429) throw new Blocked("Bandcamp is rate-limiting requests");
-                if (r.Status == 200)
-                {
-                    var published = Bandcamp.ParseRelease(r.Text, row.S("url") ?? "").PublishedAt ?? "";
-                    date = published.Length >= 10 ? published[..10] : published;
-                }
-                Db.Execute("UPDATE collection_items SET release_date=?, checked_at=? WHERE key=?", date, Db.Now(), row.S("key"));
-            }
-            if (date.Length > 0 && string.CompareOrdinal(date, today) <= 0)
-                Db.InTransaction(tx =>
-                {
-                    tx.Execute("UPDATE collection_items SET preorder=0 WHERE key=?", row.S("key"));
-                    Alert(tx, row.S("key")!, "released");
-                    return 0;
-                });
-        }
-    }
-
-    /// <summary>Look for new purchases and pre-orders that have come out.</summary>
+    /// <summary>Read new purchases (newest first, stopping at ones already known), so the feed and the
+    /// purchase list can say what you own.</summary>
     public async Task CheckPurchasesAsync(CancellationToken ct = default)
     {
-        if (CollectionFan().Length == 0 || !DownloadsOn()) return;
+        if (CollectionFan().Length == 0) return;
         await SyncCollectionAsync(ct: ct);
-        using var client = _engine.MakeClient();
-        await CheckPreordersAsync(MakeNet(client), ct);
     }
 
     /// <summary>Open every purchased release not read yet and save its whole track list (Bandcamp's collection

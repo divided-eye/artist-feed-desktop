@@ -62,8 +62,6 @@
                           ToolTip.Tip="Read the purchases in your public Bandcamp collection: Link Finder answers tracks you own first" />
                   <Button Classes="small" Content="Read full track lists" Command="{Binding ReadTracklistsCommand}" IsVisible="{Binding ShowDeep}"
                           ToolTip.Tip="Open each purchased release and save its whole track list, so tracks you own are found instantly" />
-                  <CheckBox Content="Show the Downloads button" IsChecked="{Binding DownloadsOn}"
-                            ToolTip.Tip="The Downloads button (main window, top right) counts Bandcamp purchases and pre-orders ready to download, and opens your collection. Off by default. Switched off, it stays greyed out and purchases aren't watched for it; Link Finder still uses your purchases either way." />
                   <TextBlock Text="If a track isn't found, link to the artist's" VerticalAlignment="Center" Margin="12,0,0,0" />
                   <ComboBox ItemsSource="{Binding FallbackOptions}" SelectedItem="{Binding Fallback}"
                             ToolTip.Tip="Which artist link to give when the track itself isn't found. Saved results follow without searching again." />

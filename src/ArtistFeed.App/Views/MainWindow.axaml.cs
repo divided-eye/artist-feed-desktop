@@ -301,6 +301,24 @@ public partial class MainWindow : Window, IUi
         return copy.ToArray();
     }
 
+    PurchaseListWindow? _buys;
+
+    public Task ShowPurchaseListAsync()
+    {
+        if (Vm == null) return Task.CompletedTask;
+        if (_buys is { IsVisible: true })
+        {
+            _buys.Activate();
+            return Task.CompletedTask;
+        }
+        var vm = new PurchaseListViewModel(Vm);
+        vm.Load();
+        _buys = new PurchaseListWindow { DataContext = vm };
+        _buys.Closed += (_, _) => _buys = null;
+        _buys.Show(this);
+        return Task.CompletedTask;
+    }
+
     public Task ShowLinkFinderAsync()
     {
         if (Vm == null) return Task.CompletedTask;
@@ -313,7 +331,7 @@ public partial class MainWindow : Window, IUi
         _finder.Closed += (_, _) =>
         {
             _finder = null;
-            Vm?.RefreshDownloads();
+            Vm?.RefreshPurchaseList();       // purchases read meanwhile: what is owned
         };
         _finder.Show(this);
         return Task.CompletedTask;

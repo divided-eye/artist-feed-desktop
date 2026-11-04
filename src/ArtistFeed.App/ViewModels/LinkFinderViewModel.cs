@@ -221,7 +221,6 @@ public partial class LinkFinderViewModel : ObservableObject, IDisposable
     {
         _main = main;
         _fanName = F.CollectionFan();
-        _downloadsOn = F.DownloadsOn();
         _fallback = FallbackOptions.First(o => o.Value == F.FallbackPref());
         _savedFilter = SavedFilterOptions[0];
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
@@ -425,7 +424,7 @@ public partial class LinkFinderViewModel : ObservableObject, IDisposable
         await Ui.SaveFileAsync("Export Link Finder results", "tracklist-links.csv", F.ToCsv(_job));
     }
 
-    // ================= Your purchases, Downloads and the fallback =================
+    // ================= Your purchases and the fallback =================
 
     public Option[] FallbackOptions { get; } =
     {
@@ -439,7 +438,6 @@ public partial class LinkFinderViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _canSync = true;
     [ObservableProperty] private string _syncLabel = "Read purchases";
     [ObservableProperty] private bool _showDeep;
-    [ObservableProperty] private bool _downloadsOn;
 
     partial void OnFallbackChanged(Option value)
     {
@@ -450,13 +448,6 @@ public partial class LinkFinderViewModel : ObservableObject, IDisposable
             Redraw();
         }
         catch (ArgumentException e) { LookupError = e.Message; }
-    }
-
-    partial void OnDownloadsOnChanged(bool value)
-    {
-        if (value == F.DownloadsOn()) return;
-        F.SetDownloadsOn(value);
-        _main.RefreshDownloads();
     }
 
     [RelayCommand]
@@ -473,7 +464,7 @@ public partial class LinkFinderViewModel : ObservableObject, IDisposable
             return;
         }
         if (FanName.Length > 0) F.SyncInBackground();
-        _main.RefreshDownloads();
+        _main.RefreshPurchaseList();
         DispatcherTimer.RunOnce(ShowFan, TimeSpan.FromMilliseconds(400));
     }
 

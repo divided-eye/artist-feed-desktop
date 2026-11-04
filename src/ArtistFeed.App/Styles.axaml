@@ -152,9 +152,75 @@
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource Danger}" />
   </Style>
-  <!-- the Downloads button while it is switched off or has no Bandcamp username: greyed out, with a tooltip saying why -->
-  <Style Selector="Button.off">
-    <Setter Property="Opacity" Value="0.45" />
+  <!-- the Purchase list button: its count, a yellow border in the three days before Bandcamp Friday, all green on the day -->
+  <Style Selector="Button.buylist Border.count">
+    <Setter Property="Background" Value="{DynamicResource Accent}" />
+  </Style>
+  <Style Selector="Button.buylist Border.count TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+  </Style>
+  <Style Selector="Button.buylist.soon">
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+  </Style>
+  <Style Selector="Button.buylist.soon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+  </Style>
+  <Style Selector="Button.buylist.today">
+    <Setter Property="Background" Value="#4ade80" />
+    <Setter Property="BorderBrush" Value="#4ade80" />
+    <Setter Property="Foreground" Value="Black" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.buylist.today:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#6ee79a" />
+    <Setter Property="BorderBrush" Value="#6ee79a" />
+    <Setter Property="Foreground" Value="Black" />
+  </Style>
+  <Style Selector="Button.buylist.today Border.count">
+    <Setter Property="Background" Value="Black" />
+  </Style>
+  <Style Selector="Button.buylist.today Border.count TextBlock">
+    <Setter Property="Foreground" Value="#4ade80" />
+  </Style>
+  <!-- the next Bandcamp Friday, at the top of the purchase list -->
+  <Style Selector="Border.friday">
+    <Setter Property="Background" Value="{DynamicResource Panel2}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+  <Style Selector="Border.friday.soon">
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Border.friday.today">
+    <Setter Property="Background" Value="#4ade80" />
+  </Style>
+  <Style Selector="Border.friday.today TextBlock">
+    <Setter Property="Foreground" Value="Black" />
+  </Style>
+  <Style Selector="Border.owned">
+    <Setter Property="Opacity" Value="0.6" />
+  </Style>
+  <Style Selector="Border.tag">
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Padding" Value="8,1" />
+  </Style>
+  <!-- Save, in the list's Save column and on Bandcamp cards; "Owned" greyed when it's in your purchases -->
+  <Style Selector="Button.savebtn">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Padding" Value="10,2" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="Button.savebtn.saved">
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInk}" />
+  </Style>
+  <Style Selector="Button.savebtn.owned">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="Opacity" Value="0.6" />
   </Style>
   <!-- the ⓘ beside the status line -->
   <Style Selector="Button.infobtn">

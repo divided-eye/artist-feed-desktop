@@ -7,8 +7,24 @@ using ArtistFeed.Core;
 
 namespace ArtistFeed.App.ViewModels;
 
+/// <summary>A Bandcamp card or list row that can go on the purchase list.</summary>
+public interface ISaveable
+{
+    bool IsSaved { get; }
+    bool IsOwned { get; }
+}
+
+/// <summary>The Save button's words: "Owned" (greyed) when it's in your purchases, so it isn't bought twice.</summary>
+static class SaveText
+{
+    public static string Label(bool saved, bool owned) => owned ? "Owned" : saved ? "Saved" : "Save";
+    public static string Tip(bool saved, bool owned) => owned
+        ? (saved ? "Already in your Bandcamp purchases. Click to take it off your purchase list." : "Already in your Bandcamp purchases")
+        : saved ? "On your purchase list. Click to take it off." : "Save to your purchase list, to buy later";
+}
+
 /// <summary>One cover in the grid.</summary>
-public partial class PostCardViewModel : ObservableObject
+public partial class PostCardViewModel : ObservableObject, ISaveable
 {
     public FeedPost Post { get; }
     public string SourceLabel { get; }
@@ -20,10 +36,25 @@ public partial class PostCardViewModel : ObservableObject
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private bool _isPlayed;
     [ObservableProperty] private bool _isHidden;
+    [ObservableProperty] private bool _isSaved;
+
+    public bool CanSave => Post.Source == "bandcamp";
+    public bool IsOwned => Post.Owned == "yes";
+    public string SaveLabel => SaveText.Label(IsSaved, IsOwned);
+    public string SaveTip => SaveText.Tip(IsSaved, IsOwned);
+    /// <summary>A release you bought only some tracks of: "2 of 5 tracks owned".</summary>
+    public string OwnedNote => Post.Owned == "part" ? $"{Post.OwnedTracks} of {Post.AllTracks} tracks owned" : "";
+    public bool HasOwnedNote => OwnedNote.Length > 0;
+    partial void OnIsSavedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(SaveLabel));
+        OnPropertyChanged(nameof(SaveTip));
+    }
 
     public PostCardViewModel(FeedPost p, ISource? source, ImageCache images, string? playingKey)
     {
         Post = p;
+        _isSaved = p.Saved;
         SourceLabel = source?.Label ?? p.Source;
         BadgeBrush = new SolidColorBrush(Color.Parse(source?.Color ?? "#888888"));
         Item = new PlayItem("p" + p.Id, p.Id, "", p.Source, p.Url, p.Embed, null, $"{p.Title} — {(string.IsNullOrEmpty(p.Author) ? p.Artist : p.Author)}");
@@ -82,7 +113,7 @@ public partial class PostCardViewModel : ObservableObject
 }
 
 /// <summary>One track in the list.</summary>
-public partial class TrackRowViewModel : ObservableObject
+public partial class TrackRowViewModel : ObservableObject, ISaveable
 {
     public TrackRow Row { get; }
     public string Site { get; }
@@ -93,9 +124,21 @@ public partial class TrackRowViewModel : ObservableObject
     [ObservableProperty] private bool _isPlaying;
     [ObservableProperty] private bool _isPlayed;
 
+    [ObservableProperty] private bool _isSaved;
+    public bool CanSave => Row.Source == "bandcamp";
+    public bool IsOwned => Row.Owned;
+    public string SaveLabel => SaveText.Label(IsSaved, IsOwned);
+    public string SaveTip => SaveText.Tip(IsSaved, IsOwned);
+    partial void OnIsSavedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(SaveLabel));
+        OnPropertyChanged(nameof(SaveTip));
+    }
+
     public TrackRowViewModel(TrackRow r, ISource? source, string? playingKey)
     {
         Row = r;
+        _isSaved = r.Saved;
         Site = source?.Label ?? r.Source;
         SiteDot = new SolidColorBrush(Color.Parse(source?.Color ?? "#888888"));
         var key = r.TrackId != null ? "t" + r.TrackId : "p" + r.PostId;

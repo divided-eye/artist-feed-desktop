@@ -1,0 +1,58 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ArtistFeed.App.ViewModels"
+        x:Class="ArtistFeed.App.Views.PurchaseListWindow"
+        x:DataType="vm:PurchaseListViewModel"
+        x:Name="Root"
+        Title="Purchase list — Artist Feed"
+        Width="680" Height="720" MinWidth="460" MinHeight="320"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="16">
+    <StackPanel DockPanel.Dock="Top" Spacing="10">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="h2" Text="Purchase list" />
+          <TextBlock Classes="muted" Text="{Binding Total}" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <Button Content="Copy links" Click="CopyLinks" IsEnabled="{Binding !IsEmpty}" ToolTip.Tip="Copy every link in the list, one per line" />
+          <Button Content="Remove owned" Command="{Binding RemoveOwnedCommand}" IsEnabled="{Binding CanRemoveOwned}" ToolTip.Tip="Take the ones you already own off the list" />
+          <Button Content="Close" Click="CloseClicked" />
+        </StackPanel>
+      </Grid>
+      <Border Classes="friday" Classes.soon="{Binding FridaySoon}" Classes.today="{Binding FridayToday}" IsVisible="{Binding HasFriday}">
+        <TextBlock Text="{Binding Friday}" TextWrapping="Wrap" />
+      </Border>
+      <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding Hint}" />
+      <TextBlock Classes="muted" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap" Margin="0,8,0,0"
+                 Text="Nothing saved yet. Press Save beside a Bandcamp track in the list view, or on a Bandcamp card in the grid, to add it here." />
+    </StackPanel>
+    <ScrollViewer Margin="0,10,0,0">
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PurchaseRowViewModel">
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="0,8" Classes.owned="{Binding IsOwned}">
+              <Grid ColumnDefinitions="48,*,Auto,Auto" ColumnSpacing="10">
+                <Border Width="48" Height="48" CornerRadius="6" Background="{DynamicResource Panel2}" ClipToBounds="True">
+                  <Image Source="{Binding Cover}" Stretch="UniformToFill" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                  <Button Classes="link" HorizontalAlignment="Left" ToolTip.Tip="{Binding Item.Url, StringFormat='Open on Bandcamp: {0}'}"
+                          Command="{Binding #Root.((vm:PurchaseListViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  </Button>
+                  <TextBlock Classes="muted small" Text="{Binding Sub}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Border Grid.Column="2" Classes="tag" IsVisible="{Binding HasTag}" VerticalAlignment="Center" ToolTip.Tip="{Binding OwnedTip}">
+                  <TextBlock Text="{Binding OwnedTag}" FontSize="12" Foreground="{DynamicResource Muted}" />
+                </Border>
+                <Button Grid.Column="3" Classes="small ghost" Content="✕" VerticalAlignment="Center" ToolTip.Tip="Take off the list"
+                        Command="{Binding #Root.((vm:PurchaseListViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

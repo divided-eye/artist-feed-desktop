@@ -74,13 +74,15 @@ public sealed class Db : IDisposable
         CREATE TABLE IF NOT EXISTS collection_items(key TEXT PRIMARY KEY, fan TEXT NOT NULL, title TEXT NOT NULL,
           band TEXT NOT NULL, url TEXT NOT NULL, kind TEXT NOT NULL,
           preorder INTEGER NOT NULL DEFAULT 0, release_date TEXT NOT NULL DEFAULT '', checked_at TEXT NOT NULL DEFAULT '');
-        CREATE TABLE IF NOT EXISTS download_alerts(key TEXT PRIMARY KEY, reason TEXT NOT NULL, at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS collection_tracks(item_key TEXT NOT NULL, position INTEGER, title TEXT NOT NULL, artist TEXT);
         CREATE INDEX IF NOT EXISTS collection_tracks_item ON collection_tracks(item_key);
         CREATE TABLE IF NOT EXISTS known_tracks(key TEXT NOT NULL, variant TEXT NOT NULL DEFAULT '', artist TEXT NOT NULL,
           title TEXT NOT NULL, year TEXT NOT NULL DEFAULT '', url TEXT NOT NULL DEFAULT '', others TEXT NOT NULL DEFAULT '',
           note TEXT NOT NULL DEFAULT '', at TEXT NOT NULL, PRIMARY KEY(key, variant));
         CREATE TABLE IF NOT EXISTS known_artists(key TEXT PRIMARY KEY, name TEXT NOT NULL, at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS purchase_list(key TEXT PRIMARY KEY, url TEXT NOT NULL, title TEXT NOT NULL,
+          artist TEXT NOT NULL DEFAULT '', release TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'release',
+          image TEXT NOT NULL DEFAULT '', post_id INTEGER, post_url TEXT NOT NULL DEFAULT '', added_at TEXT NOT NULL);
         """;
 
     /// <summary>Raise when the sources start collecting something new: posts stored with a lower
@@ -133,6 +135,7 @@ public sealed class Db : IDisposable
         foreach (var (name, kind) in new[] { ("preorder", "INTEGER NOT NULL DEFAULT 0"), ("release_date", "TEXT NOT NULL DEFAULT ''"),
                                              ("checked_at", "TEXT NOT NULL DEFAULT ''") })
             if (ci.Count > 0 && !ci.Contains(name)) Exec($"ALTER TABLE collection_items ADD COLUMN {name} {kind}");
+        Exec("DROP TABLE IF EXISTS download_alerts");        // the Downloads button, replaced by the purchase list
         // Once: Bandcamp releases saved with no tracks are read again, so one that is only shown on an
         // artist's page and sold from another (a label's) gets linked to the page that sells it.
         if (Query("SELECT 1 FROM kv WHERE key='reread_trackless'").Count == 0)
