@@ -191,17 +191,27 @@ public sealed class Matcher(Db db)
     };
 
     /// <summary>(title score, artist score) for a candidate.</summary>
+    /// <summary>A vinyl side or track number written before a title: "A2 Hand Hook", "B1. Snake Fangs",
+    /// "AA1 - Dub", "01 - Intro". A bare number ("2 The Front") is part of the title and is left alone.</summary>
+    static readonly Regex Position = new(@"^\s*(?:[A-Ha-h]{1,2}\d{1,2}(?:\s*[.)\]:\-\u2013\u2014])?|\d{1,2}\s*[.)\]:\-\u2013\u2014])\s+(?=\S)");
+
     public (double T, double A) Score(string artist, string title, Cand cand)
     {
         var wantTitle = Norm(title);
         var wanted = ArtistParts(artist);
         var name = cand.Name ?? "";
-        var dash = name.IndexOf(" - ", StringComparison.Ordinal);       // label pages often title tracks "Artist - Title"
-        var prefix = dash >= 0 ? name[..dash] : name;
-        var rest = dash >= 0 ? name[(dash + 3)..] : "";
-        var t = Math.Max(TitleSim(wantTitle, Norm(name)), rest.Length > 0 ? TitleSim(wantTitle, Norm(rest)) : 0.0);
+        var names = new List<string> { name };
+        var unnumbered = Position.Replace(name, "", 1);
+        if (unnumbered != name && !Position.IsMatch(title ?? "")) names.Add(unnumbered);   // compared both ways: the better one counts
+        var t = 0.0;
         var have = cand.Artists.SelectMany(n => ArtistParts(n ?? "")).ToList();
-        if (rest.Length > 0) have.AddRange(ArtistParts(prefix));
+        foreach (var each in names)
+        {
+            var dash = each.IndexOf(" - ", StringComparison.Ordinal);   // label pages often title tracks "Artist - Title"
+            var rest = dash >= 0 ? each[(dash + 3)..] : "";
+            t = Math.Max(t, Math.Max(TitleSim(wantTitle, Norm(each)), rest.Length > 0 ? TitleSim(wantTitle, Norm(rest)) : 0.0));
+            if (rest.Length > 0) have.AddRange(ArtistParts(each[..dash]));
+        }
         double a = 0;
         foreach (var w in wanted)
             foreach (var h in have)

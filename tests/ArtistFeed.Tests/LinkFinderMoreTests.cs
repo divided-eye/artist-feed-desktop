@@ -50,6 +50,16 @@ public sealed partial class LinkFinderTests
         Assert.Equal("bandcamp", Verdict("Sean Paul", edit, "Sean Paul - Temperature [River Dub edit]", "Some Label"));
         Assert.Equal("bandcamp_check", Verdict("Dayzero", "Blur", "Blur (Someone Remix)", "Dayzero"));
         Assert.Equal("bandcamp", Verdict("Dayzero", "Blur", "Blur (Original Mix)", "Dayzero"));
+        // A vinyl side or track number before the title on the page; a bare number is part of the title
+        string Hokuto(string want, string page)
+        {
+            var (ts, a) = m.Score("Mob Killa", want, new Cand { Name = page, Artists = new() { "DubColonyMusic" }, Context = new() { "Mob Killa Hokuto EP" } });
+            return Matcher.Judge(ts, a);
+        }
+        foreach (var page in new[] { "A2 Hand Hook", "B1. Hand Hook", "AA1 - Hand Hook", "01 - Hand Hook" })
+            Assert.Equal("bandcamp", Hokuto("Hand Hook", page));
+        Assert.Equal("", Hokuto("The Front", "2 The Front"));
+        Assert.Equal("bandcamp", Hokuto("2 The Front", "2 The Front"));
 
         await ReadPurchasesAsync(t);                                           // as in the web test: you own the original "02"
         var rows = new[] { ("Sean Paul", "Temperature (River Dub Edit)"), ("Nas", "You Owe Me (Nightmare & Oni 140 Bootleg)"),
