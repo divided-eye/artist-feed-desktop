@@ -207,18 +207,14 @@
     <Setter Property="CornerRadius" Value="999" />
     <Setter Property="Padding" Value="8,1" />
   </Style>
-  <!-- "Hide release" beside a release's name in the list: faint until the row is pointed at -->
+  <!-- "Hide release" beside a release's name in the list: two short lines, always shown -->
   <Style Selector="Button.relhide">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Padding" Value="7,1" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Padding" Value="6,2" />
     <Setter Property="MinHeight" Value="0" />
-    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Opacity" Value="0.35" />
-  </Style>
-  <Style Selector="DataGridRow:pointerover Button.relhide, Button.relhide:focus-visible">
-    <Setter Property="Opacity" Value="1" />
   </Style>
   <Style Selector="Button.relhide:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource Danger}" />

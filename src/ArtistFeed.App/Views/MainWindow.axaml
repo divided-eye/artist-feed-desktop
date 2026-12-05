@@ -295,9 +295,12 @@
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:TrackRowViewModel">
                   <DockPanel Margin="12,0,6,0" VerticalAlignment="Center">
-                    <Button DockPanel.Dock="Right" Classes="relhide" Content="Hide release" IsVisible="{Binding CanHideRelease}" Margin="6,0,0,0"
+                    <!-- docked right, so a long name is shortened and the button always stays in view -->
+                    <Button DockPanel.Dock="Right" Classes="relhide" IsVisible="{Binding CanHideRelease}" Margin="6,0,0,0" VerticalAlignment="Center"
                             ToolTip.Tip="{Binding HideReleaseTip}"
-                            Command="{Binding #Root.((vm:MainViewModel)DataContext).HideReleaseRowCommand}" CommandParameter="{Binding}" />
+                            Command="{Binding #Root.((vm:MainViewModel)DataContext).HideReleaseRowCommand}" CommandParameter="{Binding}">
+                      <TextBlock Text="Hide&#10;release" TextAlignment="Center" LineHeight="11" />
+                    </Button>
                     <TextBlock Text="{Binding Release}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Release}" />
                   </DockPanel>
                 </DataTemplate>
