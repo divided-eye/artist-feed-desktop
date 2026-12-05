@@ -83,6 +83,7 @@ public sealed record FeedFilter
     public string? Length { get; init; }                   // short, medium, long, extended
     public bool ShowHidden { get; init; }
     public bool PreviewOnly { get; init; }                 // leave out what can't be listened to yet
+    public bool NoSamplePacks { get; init; }               // leave out sample packs
     public string? Since { get; init; }                    // yyyy-MM-dd
     public string? Until { get; init; }
     public bool DateByReleased { get; init; }              // the date range uses the release date, not the posted one

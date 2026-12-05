@@ -153,6 +153,8 @@ public partial class TrackRowViewModel : ObservableObject, ISaveable
     public string Artist => Row.Artist;
     public string Label => Row.Label;
     public string Release => string.IsNullOrEmpty(Row.Note) ? Row.Release : $"{Row.Release} · {Row.Note}";
+    public bool CanHideRelease => !string.IsNullOrEmpty(Row.Release) && !Row.ReleaseHidden;
+    public string HideReleaseTip => $"Hide the whole release \"{Row.Release}\" from the feed";
     public string Track => Row.Track;
     public string Duration => Show.Clock(Row.Duration);
     public string Released => Day(Row.Released);

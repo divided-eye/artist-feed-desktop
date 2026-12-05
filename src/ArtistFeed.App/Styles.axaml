@@ -207,6 +207,23 @@
     <Setter Property="CornerRadius" Value="999" />
     <Setter Property="Padding" Value="8,1" />
   </Style>
+  <!-- "Hide release" beside a release's name in the list: faint until the row is pointed at -->
+  <Style Selector="Button.relhide">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Padding" Value="7,1" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="999" />
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.35" />
+  </Style>
+  <Style Selector="DataGridRow:pointerover Button.relhide, Button.relhide:focus-visible">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.relhide:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Danger}" />
+  </Style>
   <!-- Save, in the list's Save column and on Bandcamp cards; "Owned" greyed when it's in your purchases -->
   <Style Selector="Button.savebtn">
     <Setter Property="FontSize" Value="12" />

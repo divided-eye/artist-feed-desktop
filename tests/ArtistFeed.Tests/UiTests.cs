@@ -701,6 +701,45 @@ public class UiTests
     }
 
     [AvaloniaFact]
+    public async Task HideSamplePacksAndHideRelease()
+    {
+        var (app, vm, w) = await OpenAsync(data: false);
+        using var _ = app;
+        var db = app.Engine.Db;
+        var now = Db.Now();
+        var artist = db.Execute("INSERT INTO artists(name, created_at) VALUES('Kahn', ?)", now);
+        var acc = db.Execute("INSERT INTO accounts(artist_id, source, handle, url, last_checked) VALUES(?, 'bandcamp', 'kahn', 'https://kahn.bandcamp.com', ?)", artist, now);
+        void Post(string title, params int[] lengths)
+        {
+            var id = db.Execute("INSERT INTO posts(account_id, external_id, title, url, kind, author, first_seen, published_at, release, detailed) VALUES(?,?,?,?,?,?,?,?,?,1)",
+                                acc, title, title, "https://kahn.bandcamp.com/album/" + title.Replace(' ', '-'), "album", "Kahn", now, "2026-12-04", title);
+            for (int i = 0; i < lengths.Length; i++)
+                db.Execute("INSERT INTO tracks(post_id, position, title, duration, url) VALUES(?,?,?,?,?)", id, i + 1, $"T{i}", lengths[i], $"https://kahn.bandcamp.com/track/{id}-{i}");
+        }
+        Post("Sample Pack 2 - Sound Clash", 200, 210);
+        Post("Kick Collection", 1, 2, 1, 3, 2, 1);
+        Post("Dread EP", 300, 320);
+        Post("Over The Hill", 280, 290, 2, 270, 260);
+        vm.IsGrid = false;
+        vm.Reload();
+        Dispatcher.UIThread.RunJobs();
+        HashSet<string> Releases() => vm.Rows.Select(r => r.Row.Release).ToHashSet();
+        Assert.Equal(4, Releases().Count);
+        vm.NoSamplePacks = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new HashSet<string> { "Dread EP", "Over The Hill" }, Releases());
+        Assert.True(new MainViewModel(app.Engine, app.Folder).NoSamplePacks);          // remembered
+        var dread = vm.Rows.First(r => r.Row.Release == "Dread EP");
+        Assert.True(dread.CanHideRelease);
+        Save(w, "31-hide-release");
+        vm.HideReleaseRowCommand.Execute(dread);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new HashSet<string> { "Over The Hill" }, Releases());              // every track of it
+        Assert.Equal(1, vm.HiddenCount);
+        w.Close();
+    }
+
+    [AvaloniaFact]
     public async Task SaveToThePurchaseListAndBandcampFriday()
     {
         var (app, vm, w) = await OpenAsync(data: false);

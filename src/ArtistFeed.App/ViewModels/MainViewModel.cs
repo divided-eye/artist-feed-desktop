@@ -74,6 +74,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private DateTime? _since;
     [ObservableProperty] private DateTime? _until;
     [ObservableProperty] private bool _previewOnly;
+    [ObservableProperty] private bool _noSamplePacks;
     [ObservableProperty] private bool _showHidden;
     [ObservableProperty] private int _hiddenCount;
     [ObservableProperty] private Option? _max;
@@ -140,6 +141,7 @@ public partial class MainViewModel : ObservableObject
         if (saved is not JsonObject p) return;
         _isGrid = p["view"]?.GetValue<string>() != "list";
         _previewOnly = p["hideNoPreview"]?.GetValue<bool>() ?? false;
+        _noSamplePacks = p["hideSamples"]?.GetValue<bool>() ?? false;
         var max = p["maxResults"]?.GetValue<string>() ?? "";
         _max = MaxOptions.FirstOrDefault(o => o.Value == max) ?? MaxOptions[0];
         _sortKey = p["sort"]?.GetValue<string>() ?? "posted";
@@ -150,7 +152,7 @@ public partial class MainViewModel : ObservableObject
     {
         var p = new JsonObject
         {
-            ["view"] = IsGrid ? "grid" : "list", ["hideNoPreview"] = PreviewOnly, ["maxResults"] = Max?.Value ?? "",
+            ["view"] = IsGrid ? "grid" : "list", ["hideNoPreview"] = PreviewOnly, ["hideSamples"] = NoSamplePacks, ["maxResults"] = Max?.Value ?? "",
             ["sort"] = SortKey, ["sortAsc"] = SortAscending,
             ["list_order"] = new JsonArray(Columns.Select(c => (JsonNode?)c.Key).ToArray()),
             ["list_hidden"] = new JsonArray(Columns.Where(c => !c.Shown).Select(c => (JsonNode?)c.Key).ToArray()),
@@ -238,6 +240,7 @@ public partial class MainViewModel : ObservableObject
             Length = NullIfEmpty(Length?.Value),
             ShowHidden = ShowHidden,
             PreviewOnly = PreviewOnly,
+            NoSamplePacks = NoSamplePacks,
             Since = since,
             Until = until,
             DateByReleased = (since != null || until != null) && DateBy?.Value == "released",
@@ -273,6 +276,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnSinceChanged(DateTime? value) => FilterChanged();
     partial void OnUntilChanged(DateTime? value) => FilterChanged();
     partial void OnPreviewOnlyChanged(bool value) { SavePrefs(); FilterChanged(); }
+    partial void OnNoSamplePacksChanged(bool value) { SavePrefs(); FilterChanged(); }
     partial void OnShowHiddenChanged(bool value) => FilterChanged();
     partial void OnMaxChanged(Option? value) { SavePrefs(); FilterChanged(); }
     partial void OnIsGridChanged(bool value)
@@ -733,6 +737,15 @@ public partial class MainViewModel : ObservableObject
         var hide = !row.Row.Hidden;
         // One track of a release on its own; a release of one track is hidden whole.
         if (!Engine.Db.SetTrackHidden(row.Row.PostId, row.Row.TrackKey, hide)) return;
+        HiddenCount = Engine.Db.GetFacets().Hidden;
+        Reload();
+    }
+
+    /// <summary>"Hide release" beside a release's name in the list: every track of it goes.</summary>
+    [RelayCommand]
+    void HideReleaseRow(TrackRowViewModel row)
+    {
+        if (!Engine.Db.SetHidden(row.Row.PostId, true)) return;
         HiddenCount = Engine.Db.GetFacets().Hidden;
         Reload();
     }

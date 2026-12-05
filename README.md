@@ -75,7 +75,7 @@ versions shouldn't share one file while both are running.
 
 - **The feed**: a grid of covers or a sortable list of tracks, newest first; site buttons, artist menu,
   search, the workspace menu, and the filters for year, label, type, length and date (by posted or release date);
-  hide no-preview tracks; show and put back hidden items; limit to the first N results; Load more;
+  hide no-preview tracks; hide sample packs; Hide release beside a release in the list; show and put back hidden items; limit to the first N results; Load more;
   Export Feed to CSV.
 - **Listening**: each site's own player opens at the bottom of the window (Bandcamp, SoundCloud, YouTube),
   and **Open on …** opens the page in your browser. Played items are dimmed, as in the web version.

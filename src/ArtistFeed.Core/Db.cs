@@ -494,6 +494,7 @@ public sealed class Db : IDisposable
                 : "NOT (a.source='bandcamp' AND EXISTS(SELECT 1 FROM tracks WHERE post_id=p.id)" +
                   " AND NOT EXISTS(SELECT 1 FROM tracks WHERE post_id=p.id AND duration IS NOT NULL))");
         }
+        if (f.NoSamplePacks) where.Add($"NOT ({SamplePack})");
         if (f.Length != null && Lengths.TryGetValue(f.Length, out var len))
         {
             string Test(string d) => $"{d}>=?" + (len.High != null ? $" AND {d}<?" : "");
@@ -510,6 +511,18 @@ public sealed class Db : IDisposable
     }
 
     /// <summary>One row per post (release or upload), newest first.</summary>
+    /// <summary>A sample pack, for "Hide sample packs" (as in the web version): its title says so ("Sample Pack 2",
+    /// "Drum Kit", "One Shots", "Loop Pack"...), or it is a release of five or more tracks that are nearly all a few
+    /// seconds long.</summary>
+    static readonly string[] PackWords = { "sample pack", "samplepack", "sample kit", "sample library", "samples vol", "drum kit", "drumkit",
+        "one shot", "one-shot", "oneshot", "loop pack", "loops pack", "loop kit", "construction kit", "sound kit", "stem pack",
+        "stems pack", "preset pack", "midi pack" };
+    internal static readonly string SamplePack = "(" + string.Join(" OR ", PackWords.Select(w =>
+            $"lower(COALESCE(p.title,'') || ' ' || COALESCE(p.release,'')) LIKE '%{w}%'"))
+        + " OR ((SELECT COUNT(*) FROM tracks s WHERE s.post_id=p.id) >= 5 AND"
+        + " (SELECT COUNT(*) FROM tracks s WHERE s.post_id=p.id AND s.duration < 15) * 5 >="
+        + " (SELECT COUNT(*) FROM tracks s WHERE s.post_id=p.id) * 4))";
+
     public List<FeedPost> Feed(FeedFilter f, IReadOnlyList<string> enabledSites, int limit = 60, int offset = 0)
     {
         var (where, args) = Filters(f, enabledSites, new[]

@@ -142,6 +142,8 @@
           <ComboBox ItemsSource="{Binding DateBys}" SelectedItem="{Binding DateBy}" IsVisible="{Binding ShowDateBy}" ToolTip.Tip="Which date the date filter uses" />
           <CheckBox IsChecked="{Binding PreviewOnly}" Content="Hide no-preview tracks"
                     ToolTip.Tip="Leave out Bandcamp tracks that can't be listened to yet, such as the unreleased tracks of a pre-order" />
+          <CheckBox IsChecked="{Binding NoSamplePacks}" Content="Hide sample packs"
+                    ToolTip.Tip="Leave out sample packs: releases whose title says so (sample pack, drum kit, one shots, loop pack...), or that are nearly all clips of a few seconds" />
           <CheckBox IsChecked="{Binding ShowHidden}" ToolTip.Tip="Show the items you have hidden, so you can put them back">
             <TextBlock><Run Text="Show hidden (" /><Run Text="{Binding HiddenCount}" /><Run Text=")" /></TextBlock>
           </CheckBox>
@@ -289,7 +291,18 @@
             </DataGridTemplateColumn>
             <DataGridTextColumn Header="Artist" Binding="{Binding Artist}" Width="170" Tag="artist" SortMemberPath="artist" CanUserSort="True" />
             <DataGridTextColumn Header="Label" Binding="{Binding Label}" Width="140" Tag="label" SortMemberPath="label" CanUserSort="True" CellStyleClasses="dim" />
-            <DataGridTextColumn Header="Release" Binding="{Binding Release}" Width="190" Tag="release" SortMemberPath="release" CanUserSort="True" />
+            <DataGridTemplateColumn Header="Release" Width="230" Tag="release" SortMemberPath="release" CanUserSort="True">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:TrackRowViewModel">
+                  <DockPanel Margin="12,0,6,0" VerticalAlignment="Center">
+                    <Button DockPanel.Dock="Right" Classes="relhide" Content="Hide release" IsVisible="{Binding CanHideRelease}" Margin="6,0,0,0"
+                            ToolTip.Tip="{Binding HideReleaseTip}"
+                            Command="{Binding #Root.((vm:MainViewModel)DataContext).HideReleaseRowCommand}" CommandParameter="{Binding}" />
+                    <TextBlock Text="{Binding Release}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Release}" />
+                  </DockPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTextColumn Header="Track" Binding="{Binding Track}" Width="*" MinWidth="160" Tag="track" SortMemberPath="track" CanUserSort="True" />
             <DataGridTextColumn Header="Length" Binding="{Binding Duration}" Width="86" Tag="duration" SortMemberPath="duration" CanUserSort="True" CellStyleClasses="dim" />
             <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="70" Tag="year" SortMemberPath="year" CanUserSort="True" CellStyleClasses="dim" />
